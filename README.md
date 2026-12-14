@@ -1,37 +1,39 @@
 # NIMÉKU — Streaming Anime Muse Indonesia
 
-Web streaming anime **gratis, legal, tanpa login** dengan gaya **claymorphism**.
-Semua video diputar (embed) langsung dari kanal YouTube resmi
-[Muse Indonesia](https://www.youtube.com/@MuseIndonesia) lewat YouTube IFrame API —
-tidak ada file video yang dihosting repo ini.
+Situs ini memutar embed YouTube dari kanal resmi
+[Muse Indonesia](https://www.youtube.com/@MuseIndonesia). Tidak ada video yang
+disimpan di repo ini. Tidak perlu akun.
 
 ## Isi katalog
 
-| Anime | Season | Versi |
-|---|---|---|
-| Attack on Titan | S1–S5* (penomoran kontinu Muse: S1 Eps 1–25, S2 26–37, S3 38–59, S4 Final 60–87, S5 Final/The Last Attack 88–94) | Sub Indo (Takarir) + Dub Indonesia |
-| Classroom of the Elite | S1–S3 (12 + 13 + 13 episode) | Sub Indo (Takarir) |
-| SPY x FAMILY | Season 1 (12 misi) | Dub Indonesia |
-| Frieren: Beyond Journey's End | Season 1 | Sub Indo + Dub Indonesia |
-| One Punch Man | Season 1–3 (sesuai playlist) | Sub Indo |
-| Re:ZERO | Season 2 | Sub Indo |
-| Mushoku Tensei | Season 2 | Sub Indo |
-| Tokyo Revengers | Season 1 | Sub Indo |
-| Mob Psycho 100 | Semua season di playlist | Sub Indo |
+Satu season dipecah jadi satu judul. Total 20 judul:
 
-\*AoT resmi hanya 4 season TV + final spesial; di playlist Muse episode
-dinomori kontinu sampai 94, jadi di sini dibagi S1–S5 agar semua episode
-tayang urut tanpa hilang. Dub AoT di playlist Muse saat ini melompati
-Season 2 (Eps 26–38) — halaman detail menunjukkannya apa adanya.
+| Judul | Jumlah season |
+|---|---|
+| Attack on Titan | Season 1–5, Sub Indo. Dub Indo ada di S1, S3, S4, S5 |
+| Classroom of the Elite | Season 1–4, Sub Indo (S4 juga ada Dub Indo) |
+| SPY x FAMILY | Season 1, Dub Indo |
+| Frieren | Season 1, Sub Indo dan Dub Indo |
+| One Punch Man | Season 1–3, Sub Indo |
+| Re:ZERO | Season 2, Sub Indo |
+| Mushoku Tensei | Season 2, Sub Indo |
+| Tokyo Revengers | Season 1, Sub Indo |
+| Mob Psycho 100 | Season 1–3, Sub Indo |
 
-## Fitur
+Catatan soal penomoran Attack on Titan: playlist Muse menomori episode
+berurutan dari 1 sampai 94. Pembagiannya di sini: S1 Eps 1–25, S2 26–37,
+S3 38–59, S4 60–87, S5 88–94. Dub AoT di playlist Muse tidak punya Eps 26–38.
 
-- **Beranda** — billboard Attack on Titan, Lanjutkan Menonton (bila ada riwayat)
-- **Populer** — seluruh katalog dalam satu grid 2 kolom (kartu horizontal), pencarian, filter genre, urutkan (populer/rating/A–Z/tahun)
-- **Favorit** — halaman tersendiri, tersimpan di `localStorage` (tanpa login/akun)
-- **Detail** — banner, sinopsis, tab versi Sub/Dub, tab season, daftar episode dengan tanda sudah ditonton
-- **Player** — YouTube IFrame API: play/jeda, prev/next lintas season, autoplay-next dengan overlay episode berikutnya, progress episode, mode redup (theater), layar penuh, pintasan keyboard (Spasi, panah, F), daftar episode di sidebar
-- Mode gelap/terang, navigasi bawah mobile; claymorphism netral (tanpa emoji di UI)
+## Halaman
+
+- **Beranda (`#/`)** — judul utama Attack on Titan Season 1, Lanjutkan menonton bila ada riwayat, 12 judul pertama dari katalog.
+- **Daftar Anime (`#/daftar`)** — semua judul. Ada pencarian, filter genre, dan urutan. Kata pencarian bisa dikirim dari kotak cari di header, misalnya `#/daftar?q=frieren`.
+- **Detail (`#/anime/<slug-season>`)** — sinopsis, tombol putar, tab versi Sub/Dub bila tersedia, daftar season lain, dan daftar episode.
+- **Player (`#/watch/<slug-season>`)** — tombol sebelumnya/berikutnya, putar/jeda, layar penuh, mode redup, switch otomatis lanjut, dan daftar episode. Episode berikutnya bisa menyambung ke season berikutnya.
+- **Favorit (`#/favorit`)** — judul yang ditandai, tersimpan di `localStorage`.
+
+Tema default gelap biru-slate; tombol di header untuk tema terang biru muda.
+Di HP, grid poster tampil 3 kolom dan navigasi pindah ke bar bawah.
 
 ## Menjalankan lokal
 

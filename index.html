@@ -3,42 +3,47 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NIMÉKU — Nonton Anime Muse Indonesia Sub Indo & Dub Indo</title>
-<meta name="description" content="Streaming anime legal dari kanal YouTube Muse Indonesia: Attack on Titan, Classroom of the Elite, SPY x FAMILY, Frieren, dan lainnya. Tanpa akun.">
-<meta name="theme-color" content="#e8e5df">
+<title>NIMÉKU — Nonton Anime Sub Indo & Dub Indo</title>
+<meta name="description" content="Nonton anime dari kanal YouTube Muse Indonesia. Attack on Titan, Classroom of the Elite, SPY x FAMILY, Frieren, dan lainnya. Tanpa akun.">
+<meta name="theme-color" content="#16181f">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <div class="top-inner">
-      <a class="logo" href="#/" aria-label="NIMEKU — Beranda">
+    <div class="top-bar">
+      <a class="logo" href="#/" aria-label="NIMEKU, beranda">
         <span class="mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5-13-7.5z"/></svg></span>
         <span>NIMÉKU</span>
       </a>
       <nav class="main" aria-label="Navigasi utama">
         <a href="#/" data-nav="home">Beranda</a>
-        <a href="#/" data-nav="populer">Populer</a>
+        <a href="#/daftar" data-nav="daftar">Daftar Anime</a>
         <a href="#/favorit" data-nav="favorit">Favorit</a>
       </nav>
-      <div class="top-actions">
-        <button class="icon-btn" id="themeBtn" type="button" aria-label="Ganti tema gelap atau terang" title="Tema">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
-        </button>
+      <form class="field head-search" id="headSearch" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        <input type="search" id="headSearchInput" placeholder="Cari anime" aria-label="Cari anime">
+      </form>
+      <div class="head-actions">
+        <a class="icon-btn only-mobile" href="#/daftar" aria-label="Cari anime">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        </a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Ganti tema" title="Tema"></button>
       </div>
     </div>
   </div>
 </header>
 
 <main class="wrap" id="app" aria-live="polite">
-  <p style="padding:44px 0;color:var(--soft);font-weight:600">Memuat katalog…</p>
+  <p style="padding:42px 0;color:var(--soft);font-weight:600">Memuat…</p>
 </main>
 
 <nav class="mobile-nav" aria-label="Navigasi bawah">
   <div class="row">
     <a href="#/" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/></svg>Beranda</a>
-    <a href="#/" data-nav="populer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Populer</a>
+    <a href="#/daftar" data-nav="daftar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v16"/></svg>Daftar</a>
     <a href="#/favorit" data-nav="favorit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5S3.5 15.4 3.5 9.6A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8.5 3.6c0 5.8-8.5 10.9-8.5 10.9z"/></svg>Favorit</a>
   </div>
 </nav>
