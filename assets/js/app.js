@@ -1,4 +1,5 @@
-/* NIMÉKU — SPA streaming anime dari YouTube Muse Indonesia (tanpa login, tanpa API key) */
+/* NIMÉKU — streaming anime dari YouTube Muse Indonesia. Tanpa akun, tanpa API key.
+   UI: ikon SVG inline (tanpa emoji), satu halaman utama: billboard + lanjutkan + populer. */
 (function () {
   'use strict';
   var DATA = window.MUSE_CATALOG || { anime: [], channel: {} };
@@ -6,6 +7,21 @@
   var CHANNEL = DATA.channel || {};
   var app = document.getElementById('app');
   var toastEl = document.getElementById('toast');
+
+  /* ---------- ikon SVG ---------- */
+  var IC = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5-13-7.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.6A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8.5 3.6c0 5.8-8.5 10.9-8.5 10.9z"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.5 6 20.9l1.3-6.7-5-4.7 6.8-.8z"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5.5v13L9.5 12z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5.5v13L14.5 12z"/></svg>',
+    expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>'
+  };
 
   /* ---------- helpers ---------- */
   function esc(s) {
@@ -16,63 +32,74 @@
   function thumb(vid, q) { return 'https://i.ytimg.com/vi/' + vid + '/' + (q || 'hqdefault') + '.jpg'; }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function initials(title) {
+    return title.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
+  }
+  function imgFallback(vid, alt) {
+    return '<img loading="lazy" alt="' + esc(alt || '') + '" src="' + thumb(vid) + '" onerror="this.remove()">';
+  }
 
   var toastTimer = null;
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2400);
   }
 
-  /* ---------- storage: favorit + riwayat (tanpa login, hanya di browser kamu) ---------- */
-  var FAV_KEY = 'nimeku:favs', HIST_KEY = 'nimeku:history';
+  /* ---------- penyimpanan lokal: favorit & riwayat ---------- */
   function loadJSON(key, fallback) {
     try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
     catch (e) { return fallback; }
   }
   function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-  function getFavs() { return loadJSON(FAV_KEY, []); }
+  function getFavs() { return loadJSON('nimeku:favs', []); }
   function isFav(id) { return getFavs().indexOf(id) >= 0; }
   function toggleFav(id) {
     var favs = getFavs(), i = favs.indexOf(id);
     if (i >= 0) { favs.splice(i, 1); toast('Dihapus dari favorit'); }
-    else { favs.unshift(id); toast('Ditambahkan ke Favorit ❤️'); }
-    saveJSON(FAV_KEY, favs);
+    else { favs.unshift(id); toast('Ditambahkan ke favorit'); }
+    saveJSON('nimeku:favs', favs);
     return i < 0;
   }
-  function getHistory() { return loadJSON(HIST_KEY, []); }
+  function getHistory() { return loadJSON('nimeku:history', []); }
   function pushHistory(entry) {
-    var h = getHistory().filter(function (x) { return !(x.animeId === entry.animeId && x.videoId === entry.videoId); });
-    var prev = getHistory().filter(function (x) { return x.animeId === entry.animeId && x.videoId === entry.videoId; })[0];
-    entry.progress = (prev && entry.progress == null) ? prev.progress : (entry.progress || 0);
+    var prev = null;
+    getHistory().forEach(function (x) { if (x.animeId === entry.animeId && x.videoId === entry.videoId) prev = x; });
+    entry.progress = prev ? (prev.progress || 0) : 0;
     entry.at = Date.now();
+    var h = getHistory().filter(function (x) { return !(x.animeId === entry.animeId && x.videoId === entry.videoId); });
     h.unshift(entry);
-    saveJSON(HIST_KEY, h.slice(0, 24));
+    saveJSON('nimeku:history', h.slice(0, 24));
+    return entry;
   }
   function setProgress(animeId, videoId, ratio) {
     var h = getHistory();
     for (var i = 0; i < h.length; i++) {
       if (h[i].animeId === animeId && h[i].videoId === videoId) { h[i].progress = ratio; h[i].at = Date.now(); break; }
     }
-    saveJSON(HIST_KEY, h);
+    saveJSON('nimeku:history', h);
+  }
+  function watchedSet() {
+    var s = {};
+    getHistory().forEach(function (h) { s[h.videoId] = h; });
+    return s;
   }
 
-  /* ---------- theme ---------- */
+  /* ---------- tema ---------- */
   function applyTheme(t) {
     document.documentElement.setAttribute('data-theme', t);
     var btn = document.getElementById('themeBtn');
-    if (btn) btn.textContent = t === 'dark' ? '☀️' : '🌙';
-    try { localStorage.setItem('nimeku:theme', t); } catch (e) {}
+    if (btn) btn.innerHTML = t === 'dark' ? IC.sun : IC.moon;
+    saveJSON('nimeku:theme', t);
   }
   applyTheme(loadJSON('nimeku:theme', 'light') || 'light');
   document.getElementById('themeBtn').addEventListener('click', function () {
     var cur = document.documentElement.getAttribute('data-theme');
     applyTheme(cur === 'dark' ? 'light' : 'dark');
-    toast(cur === 'dark' ? 'Mode terang ☀️' : 'Mode gelap 🌙');
   });
 
-  /* ---------- model helpers ---------- */
+  /* ---------- model ---------- */
   function findAnime(id) {
     for (var i = 0; i < ANIME.length; i++) if (ANIME[i].id === id) return ANIME[i];
     return null;
@@ -86,60 +113,66 @@
     for (var j = 0; j < source.seasons.length; j++) if (source.seasons[j].episodes.length) return source.seasons[j];
     return source.seasons[0];
   }
-  function flatEpisodes(source) { /* rantai putar lintas season, bonus marathon dikecualikan */
+  function flatEpisodes(source) {
     var out = [];
     source.seasons.forEach(function (s) {
       s.episodes.forEach(function (e) { if (!e.bonus) out.push({ ep: e, season: s }); });
     });
     return out;
   }
-  function firstPlayable(anime) {
-    var src = anime.sources[0], sea = getSeason(src, null);
-    return { srcId: src.id, seasonId: sea.id, ep: sea.episodes.filter(function (e) { return !e.bonus; })[0] || sea.episodes[0] };
+  function firstPlayable(anime, source) {
+    var src = source || anime.sources[0];
+    var sea = getSeason(src, null);
+    var ep = sea.episodes.filter(function (e) { return !e.bonus; })[0] || sea.episodes[0];
+    return { src: src, season: sea, ep: ep };
   }
   function watchHash(animeId, srcId, seasonId, videoId) {
     return '#/watch/' + encodeURIComponent(animeId) + '?src=' + encodeURIComponent(srcId) +
            '&s=' + encodeURIComponent(seasonId) + '&v=' + encodeURIComponent(videoId);
   }
-  function playLink(anime, ep, srcId, seasonId) {
-    srcId = srcId || (firstPlayable(anime).srcId);
-    seasonId = seasonId || (firstPlayable(anime).seasonId);
-    return watchHash(anime.id, srcId, seasonId, ep.videoId);
+  function epLabel(ep, idx) { return ep.bonus ? 'Marathon' : 'Episode ' + (ep.n != null ? ep.n : idx + 1); }
+
+  /* ---------- komponen ---------- */
+  function cardHTML(a) {
+    var fp = firstPlayable(a);
+    var fav = isFav(a.id);
+    return '<article class="pop-card">' +
+      '<a class="pop-thumb" href="#/anime/' + encodeURIComponent(a.id) + '" aria-label="Detail ' + esc(a.title) + '">' +
+        '<span class="rank-badge' + (a.rank === 1 ? ' top1' : '') + '">#' + a.rank + '</span>' +
+        '<span style="position:absolute;inset:0;display:grid;place-items:center;color:#8b93a3;font-weight:800;font-size:26px">' + esc(initials(a.title)) + '</span>' +
+        (a.posterVideoId ? imgFallback(a.posterVideoId, a.title) : '') +
+      '</a>' +
+      '<div class="pop-body">' +
+        '<h3><a href="#/anime/' + encodeURIComponent(a.id) + '">' + esc(a.title) + '</a></h3>' +
+        '<div class="alt">' + esc(a.alt || '') + '</div>' +
+        '<div class="pop-meta">' +
+          '<span class="star">' + IC.star + Number(a.rating).toFixed(1) + '</span>' +
+          '<span>' + esc(a.year) + '</span><span>' + a.episodeCount + ' episode</span>' +
+          '<span class="genres">' + esc(a.genres.join(' · ')) + '</span>' +
+        '</div>' +
+        '<div class="pop-actions">' +
+          (fp.ep ? '<a class="play-btn" href="' + esc(watchHash(a.id, fp.src.id, fp.season.id, fp.ep.videoId)) + '">' + IC.play + 'Putar</a>' : '') +
+          '<a class="detail-link" href="#/anime/' + encodeURIComponent(a.id) + '">Detail</a>' +
+          '<button type="button" class="fav-btn' + (fav ? ' on' : '') + '" data-fav="' + esc(a.id) + '" aria-pressed="' + fav + '" aria-label="Favoritkan ' + esc(a.title) + '">' + IC.heart + '</button>' +
+        '</div>' +
+      '</div></article>';
   }
 
-  /* ---------- komponen HTML ---------- */
-  function posterHTML(anime, bigTitle) {
-    return '<div class="poster" style="--g1:' + esc(anime.gradient[0]) + ';--g2:' + esc(anime.gradient[1]) + '">' +
-      '<span class="poster-icon">' + esc(anime.icon) + '</span>' +
-      (anime.posterVideoId ? '<img loading="lazy" alt="Poster ' + esc(anime.title) + '" src="' + thumb(anime.posterVideoId) + '" onerror="this.remove()">' : '') +
-      (bigTitle ? '<span class="poster-title">' + esc(anime.title) + '</span>' : '') +
-      '</div>';
-  }
-  function cardHTML(anime) {
-    var fav = isFav(anime.id);
-    var fp = firstPlayable(anime);
-    return '<article class="anime-card" style="--g1:' + esc(anime.gradient[0]) + ';--g2:' + esc(anime.gradient[1]) + '">' +
-      '<a href="#/anime/' + encodeURIComponent(anime.id) + '" aria-label="Detail ' + esc(anime.title) + '">' +
-        '<div class="poster" style="--g1:' + esc(anime.gradient[0]) + ';--g2:' + esc(anime.gradient[1]) + '">' +
-          '<span class="poster-icon">' + esc(anime.icon) + '</span>' +
-          (anime.posterVideoId ? '<img loading="lazy" alt="" src="' + thumb(anime.posterVideoId) + '" onerror="this.remove()">' : '') +
-          '<span class="badge-rate">⭐ ' + Number(anime.rating).toFixed(1) + '</span>' +
-          '<span class="badge-eps">' + anime.episodeCount + ' Eps</span>' +
-        '</div></a>' +
-        '<div class="card-body"><a href="#/anime/' + encodeURIComponent(anime.id) + '"><h3>' + esc(anime.title) + '</h3></a><div class="alt">' + esc(anime.alt || '') + '</div>' +
-          '<div class="genre-tags">' + anime.genres.slice(0, 3).map(function (g) { return '<span>' + esc(g) + '</span>'; }).join('') + '</div>' +
-          '<div class="card-foot"><span class="play-mini" style="text-align:center;display:block" data-play="' + esc(anime.id) + '" role="button" tabindex="0">▶ Putar</span>' +
-          '<button type="button" class="heart-btn' + (fav ? ' on' : '') + '" data-fav="' + esc(anime.id) + '" aria-label="Favorit ' + esc(anime.title) + '">' + (fav ? '❤️' : '🤍') + '</button></div>' +
-        '</div></article>';
-  }
   function footerHTML() {
-    return '<footer class="clay">' +
-      '<div class="logo"><span class="logo-badge">▶</span><span>NIMÉKU</span></div>' +
-      '<p>Streaming anime <b>legal & gratis</b> — semua video di-embed langsung dari kanal YouTube resmi ' +
-      '<a href="' + esc(CHANNEL.url || 'https://www.youtube.com/@MuseIndonesia') + '" target="_blank" rel="noopener">Muse Indonesia</a>. ' +
-      'Situs ini tidak menghosting file video apa pun; hak cipta episode sepenuhnya milik pemilik lisensi masing-masing. ' +
-      'Favorit & riwayat tersimpan lokal di browser kamu — tanpa login, tanpa akun.</p>' +
-      '<p style="margin-top:10px">Poster memakai thumbnail episode dari YouTube • NIMÉKU © 2026</p></footer>';
+    return '<footer><p>NIMÉKU tidak menghosting berkas video. Semua episode diputar dari kanal YouTube resmi ' +
+      '<a href="' + esc(CHANNEL.url || 'https://www.youtube.com/@MuseIndonesia') + '" target="_blank" rel="noopener">Muse Indonesia</a> ' +
+      '(Muse Communication). Favorit dan riwayat hanya tersimpan di perangkat ini, tanpa akun.</p></footer>';
+  }
+
+  function bindFavButtons(root) {
+    $$('[data-fav]', root).forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var on = toggleFav(btn.getAttribute('data-fav'));
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', String(on));
+      });
+    });
   }
 
   /* ---------- routing ---------- */
@@ -157,190 +190,120 @@
     return { path: path, q: q };
   }
 
-  var heroTimer = null, heroIdx = 0, ytPlayer = null, progressTimer = null, ytApiPromise = null;
+  var ytPlayer = null, progressTimer = null, countdownTimer = null, ytApiPromise = null;
+  var keyHandler = null, isPlaying = false;
   var homeState = { q: '', genre: 'Semua', sort: 'populer' };
 
-  function cleanupPlayer() {
+  function cleanupWatch() {
     if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
     if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; }
+    isPlaying = false;
+    document.documentElement.classList.remove('lights-off');
   }
-  function stopHeroTimer() { if (heroTimer) { clearInterval(heroTimer); heroTimer = null; } }
+
+  function setActiveNav(name) {
+    $$('[data-nav]').forEach(function (el) {
+      var on = el.getAttribute('data-nav') === name;
+      el.classList.toggle('on', on);
+      if (el.tagName === 'A') el.classList.toggle('on', on);
+    });
+  }
 
   function render() {
-    cleanupPlayer();
-    stopHeroTimer();
+    cleanupWatch();
     var r = parseHash();
-    window.scrollTo(0, 0);
-    $$('.mnav').forEach(function (b) { b.classList.remove('on'); });
+    $$('[data-nav]').forEach(function (el) { el.classList.remove('on'); });
     if (!r.path.length) { renderHome(); setActiveNav('home'); }
-    else if (r.path[0] === 'anime' && r.path[1]) renderDetail(r.path[1], r.q);
-    else if (r.path[0] === 'watch' && r.path[1]) renderWatch(r.path[1], r.q);
+    else if (r.path[0] === 'favorit') { renderFavorites(); setActiveNav('favorit'); }
+    else if (r.path[0] === 'anime' && r.path[1]) { renderDetail(r.path[1], r.q); setActiveNav('home'); }
+    else if (r.path[0] === 'watch' && r.path[1]) { renderWatch(r.path[1], r.q); setActiveNav('home'); }
     else { location.hash = '#/'; return; }
-    bindFavButtons(app);
-  }
-  function setActiveNav(name) {
-    $$('.mnav').forEach(function (b) { if (b.getAttribute('data-nav') === name) b.classList.add('on'); });
+    /* tombol favorit diikat oleh masing-masing pengelola tampilan (grid dibuat ulang tiap render) */
   }
   window.addEventListener('hashchange', render);
 
-  function bindFavButtons(root) {
-    $$('[data-fav]', root).forEach(function (btn) {
-      btn.addEventListener('click', function (ev) {
-        ev.preventDefault(); ev.stopPropagation();
-        var on = toggleFav(btn.getAttribute('data-fav'));
-        btn.classList.toggle('on', on);
-        btn.textContent = on ? '❤️' : '🤍';
-        var favGrid = document.getElementById('favGrid');
-        if (favGrid) renderFavGrid(favGrid);
-      });
+  /* navigasi Popular: dari halaman lain kembali ke beranda lalu gulir ke seksi populer */
+  $$('[data-nav="populer"]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var go = function () {
+        var t = document.getElementById('populer');
+        if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveNav('populer');
+      };
+      if (parseHash().path.length) { location.hash = '#/'; setTimeout(go, 140); }
+      else go();
     });
-    $$('[data-play]', root).forEach(function (el) {
-      el.addEventListener('click', function (ev) {
-        ev.preventDefault(); ev.stopPropagation();
-        var a = findAnime(el.getAttribute('data-play'));
-        if (!a) return;
-        var fp = firstPlayable(a);
-        if (fp.ep) location.hash = playLink(a, fp.ep, fp.srcId, fp.seasonId);
-      });
-    });
-  }
+  });
 
-  /* ================= HOME ================= */
+  /* ================= BERANDA ================= */
   function renderHome() {
-    var featured = ANIME.filter(function (a) { return a.featured; });
-    if (!featured.length) featured = ANIME.slice(0, 3);
-    var totalEps = ANIME.reduce(function (s, a) { return s + a.episodeCount; }, 0);
+    document.title = 'NIMÉKU — Nonton Anime Muse Indonesia Sub Indo & Dub Indo';
+    var featured = findAnime('attack-on-titan') || ANIME[0];
+    var fp = featured ? firstPlayable(featured) : null;
     var hist = getHistory();
-    var favs = getFavs();
-
-    var continueHTML = '';
-    if (hist.length) {
-      continueHTML = '<section class="block" id="lanjutkan"><h2 class="section-title"><span class="dot"></span>Lanjutkan Menonton</h2>' +
-        '<p class="section-sub">Dari riwayat browser ini — tanpa login.</p>' +
-        '<div class="row-scroll">' + hist.slice(0, 10).map(function (h) {
-          var pct = Math.round((h.progress || 0) * 100);
-          return '<a class="cont-item" href="' + esc(watchHash(h.animeId, h.srcId, h.seasonId, h.videoId)) + '">' +
-            '<img class="cont-thumb" loading="lazy" src="' + thumb(h.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-            '<span style="flex:1;min-width:0"><b>' + esc(h.animeTitle) + '</b><span>' + esc(h.epTitle) + '</span>' +
-            (pct > 2 && pct < 98 ? '<span class="progress"><i style="width:' + pct + '%"></i></span>' : '') +
-            '</span><span style="font-size:20px">▶</span></a>';
-        }).join('') + '</div></section>';
-    }
-
-    var popSorted = ANIME.slice().sort(function (a, b) { return a.rank - b.rank; });
-    var popHTML = '<section class="block" id="populer"><h2 class="section-title"><span class="dot"></span>Populer Minggu Ini</h2>' +
-      '<p class="section-sub">Ranking berdasarkan playlist Muse Indonesia yang paling banyak ditonton di katalog ini.</p>' +
-      '<div class="row-scroll">' + popSorted.map(function (a) {
-        return '<div class="pop-item"><span class="rank-num">' + a.rank + '</span>' + cardHTML(a) + '</div>';
-      }).join('') + '</div></section>';
-
-    var feedCards = ANIME.map(function (a) {
-      var src = a.sources[0];
-      var lastSea = null;
-      for (var i = src.seasons.length - 1; i >= 0; i--) { if (src.seasons[i].episodes.some(function (e) { return !e.bonus; })) { lastSea = src.seasons[i]; break; } }
-      if (!lastSea) return '';
-      var eps = lastSea.episodes.filter(function (e) { return !e.bonus; });
-      var last = eps[eps.length - 1];
-      return '<button type="button" class="feed-card" data-feed-watch="' + esc(watchHash(a.id, src.id, lastSea.id, last.videoId)) + '">' +
-        '<img loading="lazy" src="' + thumb(last.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-        '<span style="min-width:0"><b>' + esc(a.title) + '</b><span>' + esc(lastSea.label) + ' — ' + esc(last.title.split(']').length ? ('Eps ' + (last.n != null ? last.n : '')) : '') + ' • episode terakhir di playlist</span></span>' +
-        '<span class="go">▶</span></button>';
-    }).join('');
-
-    var feedHTML = '<section class="block" id="feed"><h2 class="section-title"><span class="dot"></span>Feed Terbaru</h2>' +
-      '<p class="section-sub">Upload terbaru dari kanal resmi — video diputar langsung dari YouTube Muse Indonesia.</p>' +
-      '<div class="feed-grid">' +
-        '<div class="clay feed-player"><div class="feed-head"><b>📺 Semua Episode — Muse Indonesia</b>' +
-          '<a class="pill-btn" style="padding:8px 16px;font-size:13px" href="' + esc(CHANNEL.url || 'https://www.youtube.com/@MuseIndonesia') + '/videos" target="_blank" rel="noopener">Buka Kanal ↗</a></div>' +
-          '<iframe loading="lazy" title="Feed YouTube Muse Indonesia" src="https://www.youtube-nocookie.com/embed/videoseries?list=' + esc(CHANNEL.uploadsPlaylistId || '') + '&rel=0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>' +
-          '<p class="credit-note">Playlist “Semua Episode Anime Muse Indonesia” resmi dari kanal. Episode baru tayang sesuai jadwal Muse di YouTube.</p></div>' +
-        '<div><div class="feed-list">' + feedCards + '</div></div>' +
-      '</div></section>';
-
     var allGenres = ['Semua'];
     ANIME.forEach(function (a) { a.genres.forEach(function (g) { if (allGenres.indexOf(g) < 0) allGenres.push(g); }); });
 
-    var katalogHTML = '<section class="block" id="katalog"><h2 class="section-title"><span class="dot"></span>Semua Anime</h2>' +
-      '<p class="section-sub">' + ANIME.length + ' judul • ' + totalEps + '+ episode • Sub Indo & Dub Indo • klik kartu untuk sinopsis & daftar episode.</p>' +
-      '<div class="clay toolbar">' +
-        '<div class="search-box"><span aria-hidden="true">🔎</span><input id="searchInput" type="search" placeholder="Cari anime… mis. Titan, Elite, Frieren" value="' + esc(homeState.q) + '" aria-label="Cari anime">' +
-          '<button type="button" class="pill-btn primary" id="searchBtn">Cari</button></div>' +
-        '<div class="chip-row" id="genreChips"><span class="lbl">Genre</span>' +
-          allGenres.map(function (g) { return '<button type="button" class="chip' + (homeState.genre === g ? ' active' : '') + '" data-genre="' + esc(g) + '">' + esc(g) + '</button>'; }).join('') +
-        '</div>' +
-        '<div class="chip-row"><span class="lbl">Urutkan</span>' +
-          '<select class="sortsel" id="sortSel" aria-label="Urutkan anime">' +
-            '<option value="populer"' + (homeState.sort === 'populer' ? ' selected' : '') + '>🔥 Paling Populer</option>' +
-            '<option value="rating"' + (homeState.sort === 'rating' ? ' selected' : '') + '>⭐ Rating Tertinggi</option>' +
-            '<option value="az"' + (homeState.sort === 'az' ? ' selected' : '') + '>A–Z</option>' +
-            '<option value="newest"' + (homeState.sort === 'newest' ? ' selected' : '') + '>Tahun Terbaru</option>' +
-          '</select>' +
-          '<span class="chip" id="resultCount" style="cursor:default"></span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="grid" id="catalogGrid"></div>' +
-      '<div class="clay empty hidden" id="catalogEmpty"><div class="big">🍃</div><p>Anime tidak ditemukan. Coba kata kunci atau genre lain.</p></div>' +
-    '</section>';
+    var hero = featured && fp && fp.ep
+      ? '<section class="billboard">' +
+          '<img class="back" alt="" src="' + thumb(featured.posterVideoId, 'maxresdefault') + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + thumb(featured.posterVideoId) + '\'}else{this.remove()}">' +
+          '<div class="billboard-shade"></div>' +
+          '<div class="billboard-content">' +
+            '<div class="eyebrow">Dari Muse Indonesia</div>' +
+            '<h1>' + esc(featured.title) + '</h1>' +
+            '<div class="alt">' + esc(featured.alt || '') + '</div>' +
+            '<p>' + esc(featured.synopsis) + '</p>' +
+            '<div class="meta-line">' +
+              '<span class="star">' + IC.star + '</span><span>' + Number(featured.rating).toFixed(1) + '</span><span class="sep">·</span>' +
+              '<span>' + esc(featured.year) + '</span><span class="sep">·</span>' +
+              '<span>' + featured.episodeCount + ' episode</span><span class="sep">·</span>' +
+              '<span>' + esc(featured.genres.join(' · ')) + '</span>' +
+            '</div>' +
+            '<div class="billboard-cta">' +
+              '<a class="btn btn-primary" href="' + esc(watchHash(featured.id, fp.src.id, fp.season.id, fp.ep.videoId)) + '">' + IC.play + 'Putar Episode 1</a>' +
+              '<a class="btn btn-ghost-dark" href="#/anime/' + encodeURIComponent(featured.id) + '">Detail &amp; Episode</a>' +
+            '</div>' +
+          '</div></section>'
+      : '';
 
-    var favHTML = '<section class="block" id="favorit"><h2 class="section-title"><span class="dot"></span>Favorit Saya ❤️</h2>' +
-      '<p class="section-sub">Tersimpan di browser ini (tanpa akun). Tekan 🤍 di kartu anime untuk menambah/menghapus.</p>' +
-      '<div class="grid" id="favGrid"></div>' +
-      '<div class="clay empty hidden" id="favEmpty"><div class="big">🤍</div><p>Belum ada favorit. Ketuk hati di kartu anime favoritmu!</p></div></section>';
-
-    app.innerHTML =
-      '<section class="clay hero" id="heroBox"></section>' +
-      '<div class="stats-row">' +
-        '<div class="stat"><b>' + ANIME.length + '</b><span>Judul Anime</span></div>' +
-        '<div class="stat"><b>' + totalEps + '+</b><span>Episode</span></div>' +
-        '<div class="stat"><b>Sub + Dub</b><span>Takarir & Bahasa Indonesia</span></div>' +
-        '<div class="stat"><b>100% Gratis</b><span>Legal dari Muse Indonesia</span></div>' +
-      '</div>' +
-      continueHTML + popHTML + feedHTML + katalogHTML + favHTML + footerHTML();
-
-    /* hero rotator */
-    function paintHero() {
-      var a = featured[heroIdx % featured.length];
-      var fp = firstPlayable(a);
-      var box = document.getElementById('heroBox');
-      if (!box || !a) return;
-      box.style.setProperty('--g1', a.gradient[0]); box.style.setProperty('--g2', a.gradient[1]);
-      box.innerHTML =
-        '<div class="hero-grid"><div class="hero-copy">' +
-          '<span class="hero-kicker">🔥 Unggulan • Dari Muse Indonesia</span>' +
-          '<h1>' + esc(a.title) + '<br><span class="grad">' + esc(a.alt || '') + '</span></h1>' +
-          '<p>' + esc(a.synopsis) + '</p>' +
-          '<div class="hero-meta"><span class="meta-chip">⭐ <b>' + Number(a.rating).toFixed(1) + '</b></span>' +
-          '<span class="meta-chip">📅 ' + esc(a.year) + '</span><span class="meta-chip">🎬 ' + a.episodeCount + ' Episode</span>' +
-          a.genres.slice(0, 3).map(function (g) { return '<span class="meta-chip">' + esc(g) + '</span>'; }).join('') + '</div>' +
-          '<div class="hero-cta">' +
-            (fp.ep ? '<a class="pill-btn primary" href="' + esc(playLink(a, fp.ep, fp.srcId, fp.seasonId)) + '">▶ Tonton Sekarang</a>' : '') +
-            '<a class="pill-btn" href="#/anime/' + encodeURIComponent(a.id) + '">ℹ️ Detail & Episode</a>' +
-            '<button type="button" class="pill-btn gold" data-fav-hero="' + esc(a.id) + '">' + (isFav(a.id) ? '❤️ Di Favorit' : '＋ Daftar Saya') + '</button>' +
-          '</div></div>' +
-          '<figure class="hero-visual" style="--g1:' + esc(a.gradient[0]) + ';--g2:' + esc(a.gradient[1]) + '">' +
-            '<span class="poster-icon" style="position:absolute;inset:0;display:grid;place-items:center;font-size:90px">' + esc(a.icon) + '</span>' +
-            (a.posterVideoId ? '<img alt="" src="' + thumb(a.posterVideoId, 'maxresdefault') + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + thumb(a.posterVideoId) + '\'}else{this.remove()}">' : '') +
-            (fp.ep ? '<a class="play-float" href="' + esc(playLink(a, fp.ep, fp.srcId, fp.seasonId)) + '" aria-label="Putar ' + esc(a.title) + '">▶</a>' : '') +
-            '<figcaption><b>' + esc(a.title) + '</b><span>' + esc(a.genres.join(' • ')) + ' — ' + a.episodeCount + ' episode di Muse Indonesia</span></figcaption>' +
-          '</figure></div>' +
-        '<div class="hero-dots">' + featured.map(function (_, i) {
-          return '<button type="button" data-hero-dot="' + i + '" class="' + (i === heroIdx % featured.length ? 'on' : '') + '" aria-label="Unggulan ' + (i + 1) + '"></button>';
-        }).join('') + '</div>';
-      $$('[data-hero-dot]', box).forEach(function (d) {
-        d.addEventListener('click', function () { heroIdx = parseInt(d.getAttribute('data-hero-dot'), 10); paintHero(); restartHero(); });
-      });
-      var favBtn = $('[data-fav-hero]', box);
-      if (favBtn) favBtn.addEventListener('click', function () { toggleFav(a.id); paintHero(); var fg = document.getElementById('favGrid'); if (fg) renderFavGrid(fg); });
+    var cont = '';
+    if (hist.length) {
+      cont = '<section class="block"><div class="sec-head"><h2>Lanjutkan menonton</h2></div>' +
+        '<div class="cont-row">' + hist.slice(0, 10).map(function (h) {
+          var pct = Math.round((h.progress || 0) * 100);
+          return '<a class="cont-card" href="' + esc(watchHash(h.animeId, h.srcId, h.seasonId, h.videoId)) + '">' +
+            '<img loading="lazy" src="' + thumb(h.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+            '<div class="cont-body"><b>' + esc(h.animeTitle) + '</b><span>' + esc(h.epTitle) + '</span>' +
+            (pct > 2 && pct < 98 ? '<div class="progress"><i style="width:' + pct + '%"></i></div>' : '') +
+            '</div></a>';
+        }).join('') + '</div></section>';
     }
-    function restartHero() { stopHeroTimer(); heroTimer = setInterval(function () { heroIdx++; paintHero(); }, 6500); }
-    paintHero(); restartHero();
 
-    /* feed watch buttons */
-    $$('[data-feed-watch]').forEach(function (b) {
-      b.addEventListener('click', function () { location.hash = b.getAttribute('data-feed-watch'); });
-    });
+    var populer =
+      '<section class="block" id="populer"><div class="sec-head"><h2>Populer</h2>' +
+        '<span class="sub">Seluruh katalog dalam satu daftar</span></div>' +
+      '<div class="toolbar">' +
+        '<label class="field">' + IC.search + '<input id="searchInput" type="search" placeholder="Cari judul…" value="' + esc(homeState.q) + '" aria-label="Cari anime"></label>' +
+        '<label class="field select-wrap"><select id="genreSel" aria-label="Filter genre">' +
+          allGenres.map(function (g) { return '<option value="' + esc(g) + '"' + (homeState.genre === g ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label class="field select-wrap"><select id="sortSel" aria-label="Urutkan">' +
+          '<option value="populer"' + (homeState.sort === 'populer' ? ' selected' : '') + '>Paling populer</option>' +
+          '<option value="rating"' + (homeState.sort === 'rating' ? ' selected' : '') + '>Rating tertinggi</option>' +
+          '<option value="az"' + (homeState.sort === 'az' ? ' selected' : '') + '>Judul A–Z</option>' +
+          '<option value="newest"' + (homeState.sort === 'newest' ? ' selected' : '') + '>Tahun terbaru</option>' +
+        '</select></label>' +
+        '<span class="count" id="resultCount"></span>' +
+      '</div>' +
+      '<div class="pop-grid" id="popGrid"></div>' +
+      '<div class="empty hidden" id="popEmpty"><p>Tidak ada judul yang cocok dengan pencarian ini.</p></div>' +
+      '</section>';
 
-    /* katalog filter */
+    app.innerHTML = hero + cont + populer + footerHTML();
+
     function applyCatalog() {
       var list = ANIME.filter(function (a) {
         var okG = homeState.genre === 'Semua' || a.genres.indexOf(homeState.genre) >= 0;
@@ -352,109 +315,111 @@
       else if (homeState.sort === 'newest') list.sort(function (x, y) { return y.year - x.year; });
       else list.sort(function (x, y) { return x.rank - y.rank; });
 
-      var grid = document.getElementById('catalogGrid');
-      var empty = document.getElementById('catalogEmpty');
+      var grid = document.getElementById('popGrid');
+      var empty = document.getElementById('popEmpty');
       var count = document.getElementById('resultCount');
-      if (count) count.textContent = list.length + ' anime ditampilkan';
+      if (count) count.textContent = list.length + ' dari ' + ANIME.length + ' judul';
       if (grid) grid.innerHTML = list.map(cardHTML).join('');
       if (empty) empty.classList.toggle('hidden', list.length > 0);
       if (grid) bindFavButtons(grid);
     }
     var sIn = document.getElementById('searchInput');
-    if (sIn) {
-      sIn.addEventListener('input', function () { homeState.q = sIn.value; applyCatalog(); });
-      document.getElementById('searchBtn').addEventListener('click', function () { homeState.q = sIn.value; applyCatalog(); });
-    }
-    $$('#genreChips [data-genre]').forEach(function (c) {
-      c.addEventListener('click', function () {
-        homeState.genre = c.getAttribute('data-genre');
-        $$('#genreChips [data-genre]').forEach(function (x) { x.classList.toggle('active', x === c); });
-        applyCatalog();
-      });
-    });
+    if (sIn) sIn.addEventListener('input', function () { homeState.q = sIn.value; applyCatalog(); });
+    var gSel = document.getElementById('genreSel');
+    if (gSel) gSel.addEventListener('change', function () { homeState.genre = gSel.value; applyCatalog(); });
     var sortSel = document.getElementById('sortSel');
     if (sortSel) sortSel.addEventListener('change', function () { homeState.sort = sortSel.value; applyCatalog(); });
     applyCatalog();
-
-    renderFavGrid(document.getElementById('favGrid'));
   }
 
-  function renderFavGrid(grid) {
-    if (!grid) return;
+  /* ================= FAVORIT ================= */
+  function renderFavorites() {
+    document.title = 'Favorit — NIMÉKU';
     var favs = getFavs().map(findAnime).filter(Boolean);
-    grid.innerHTML = favs.map(cardHTML).join('');
-    bindFavButtons(grid);
-    var empty = document.getElementById('favEmpty');
-    if (empty) empty.classList.toggle('hidden', favs.length > 0);
+    app.innerHTML =
+      '<section class="block" style="margin-top:26px"><div class="sec-head"><h2>Favorit</h2>' +
+      '<span class="sub">' + favs.length + ' judul tersimpan di perangkat ini</span></div>' +
+      (favs.length
+        ? '<div class="pop-grid">' + favs.map(cardHTML).join('') + '</div>'
+        : '<div class="empty"><p>Belum ada favorit. Tekan tombol hati pada kartu anime untuk menyimpannya di sini.</p>' +
+          '<a class="btn btn-primary" href="#/">' + IC.play + 'Jelajahi katalog</a></div>') +
+      '</section>' + footerHTML();
+    bindFavButtons(app);
+    /* setelah toggle di halaman favorit, muat ulang daftar */
+    $$('[data-fav]', app).forEach(function (btn) {
+      btn.addEventListener('click', function () { setTimeout(renderFavorites, 30); });
+    });
   }
 
   /* ================= DETAIL ================= */
   function renderDetail(id, q) {
     var a = findAnime(id);
-    if (!a) { app.innerHTML = '<div class="clay empty" style="margin-top:30px"><div class="big">🔍</div><p>Anime tidak ditemukan.</p><br><a class="pill-btn primary" href="#/">← Kembali ke Beranda</a></div>'; return; }
+    if (!a) {
+      app.innerHTML = '<div class="empty" style="margin-top:30px"><p>Anime tidak ditemukan.</p><a class="btn" href="#/">Kembali ke beranda</a></div>';
+      return;
+    }
+    document.title = a.title + ' — NIMÉKU';
     var src = getSource(a, q.src || '');
     var sea = getSeason(src, q.s || '');
-    var isFavNow = isFav(a.id);
+    var watched = watchedSet();
+    var fp = firstPlayable(a, src);
 
-    var seasonPills = src.seasons.map(function (s) {
+    var crumbs = '<nav class="crumbs" aria-label="Jejak navigasi"><a href="#/">Beranda</a><span class="sep">/</span><span>' + esc(a.title) + '</span></nav>';
+
+    var sourceTabs = '';
+    if (a.sources.length > 1) {
+      sourceTabs = '<div class="pick-label">Versi</div><div class="tabs">' + a.sources.map(function (s2) {
+        return '<a class="tab' + (s2.id === src.id ? ' active' : '') + '" href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(s2.id) + '&s=' + encodeURIComponent(sea.id) + '">' + esc(s2.label) + '</a>';
+      }).join('') + '</div>';
+    }
+
+    var seasonTabs = '<div class="pick-label">Season</div><div class="tabs">' + src.seasons.map(function (s) {
       var empty = !s.episodes.length;
-      return '<a class="chip' + (s.id === sea.id ? ' active' : '') + '" ' +
-        (empty ? 'disabled aria-disabled="true" title="Belum tersedia di versi ini pada playlist Muse"' : 'href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(src.id) + '&s=' + encodeURIComponent(s.id) + '"') +
-        '>' + esc(s.label) + (empty ? ' · kosong' : ' (' + s.episodes.length + ')') + '</a>';
-    }).join('');
-
-    var sourcePills = a.sources.length > 1
-      ? '<span class="pick-row" style="display:block"><span class="lbl">Versi: Sub / Dub Indo</span><span class="chip-row">' +
-        a.sources.map(function (s2) {
-          return '<a class="chip' + (s2.id === src.id ? ' active' : '') + '" href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(s2.id) + '&s=' + encodeURIComponent(sea.id) + '">' + esc(s2.label) + '</a>';
-        }).join('') + '</span></span>'
-      : '';
+      if (empty) return '<span class="tab disabled" title="Belum tersedia pada versi ini">' + esc(s.label) + '</span>';
+      return '<a class="tab' + (s.id === sea.id ? ' active' : '') + '" href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(src.id) + '&s=' + encodeURIComponent(s.id) + '">' + esc(s.label) + '</a>';
+    }).join('') + '</div>';
 
     var epsHTML = '';
     if (!sea.episodes.length) {
       var other = a.sources.filter(function (s2) { return s2.id !== src.id; })[0];
-      epsHTML = '<div class="clay empty" style="margin-top:18px"><div class="big">🌱</div><p>Season ini belum ada di playlist ' + esc(src.label) + ' Muse Indonesia' +
-        (other ? ' — <a style="color:var(--accent);font-weight:800" href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(other.id) + '&s=' + encodeURIComponent(sea.id) + '">coba versi ' + esc(other.label) + '</a>' : '') + '.</p></div>';
+      epsHTML = '<div class="empty"><p>Season ini belum tersedia di versi ' + esc(src.label) + ' pada playlist Muse Indonesia.</p>' +
+        (other ? '<a class="btn btn-primary" href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(other.id) + '&s=' + encodeURIComponent(sea.id) + '">Buka versi ' + esc(other.label) + '</a>' : '') + '</div>';
     } else {
-      epsHTML = '<div class="ep-grid">' + sea.episodes.map(function (e, idx) {
-        return '<button type="button" class="ep-card" data-ep-open="' + esc(e.videoId) + '">' +
-          (e.bonus
-            ? '<span class="ep-num">★</span><img class="ep-thumb" loading="lazy" src="' + thumb(e.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">'
-            : '<img class="ep-thumb" loading="lazy" src="' + thumb(e.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">') +
-          '<span style="min-width:0"><span class="t">' + (e.bonus ? 'Marathon / Semua Episode' : ('Episode ' + (e.n != null ? e.n : idx + 1))) + (e.bonus ? '<span class="bonus-tag">BONUS</span>' : '') + '</span>' +
-          '<span class="s">' + esc(e.title) + '</span></span></button>';
+      epsHTML = '<div class="ep-list">' + sea.episodes.map(function (e, idx) {
+        var isWatched = !!watched[e.videoId] && !e.bonus;
+        return '<button type="button" class="ep-row" data-ep-open="' + esc(e.videoId) + '">' +
+          '<span class="ep-no">' + (e.bonus ? IC.play : (e.n != null ? e.n : idx + 1)) + '</span>' +
+          '<img class="ep-thumb" loading="lazy" src="' + thumb(e.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+          '<span class="t"><b>' + esc(epLabel(e, idx)) + (e.bonus ? ' — Semua Episode' : '') + '</b><span>' + esc(e.title) + '</span></span>' +
+          (isWatched ? '<span class="watched" title="Sudah ditonton sebagian">' + IC.check + '</span>' : '') +
+          '</button>';
       }).join('') + '</div>';
     }
 
-    app.innerHTML =
-      '<a class="pill-btn back-btn" href="#/">← Kembali</a>' +
-      '<section class="clay detail-hero" style="--g1:' + esc(a.gradient[0]) + ';--g2:' + esc(a.gradient[1]) + '">' +
-        '<div class="detail-poster" style="--g1:' + esc(a.gradient[0]) + ';--g2:' + esc(a.gradient[1]) + '"><span class="poster-icon">' + esc(a.icon) + '</span>' +
-          (a.posterVideoId ? '<img alt="Poster ' + esc(a.title) + '" src="' + thumb(a.posterVideoId) + '" onerror="this.remove()">' : '') + '</div>' +
-        '<div class="detail-info"><h1>' + esc(a.title) + '</h1><div class="alt">' + esc(a.alt || '') + '</div>' +
+    var favNow = isFav(a.id);
+    app.innerHTML = crumbs +
+      '<div class="backdrop"><img alt="" src="' + thumb(a.posterVideoId, 'maxresdefault') + '" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + thumb(a.posterVideoId) + '\'}else{this.remove()}"></div>' +
+      '<section class="detail-card">' +
+        '<div class="detail-thumb">' + (a.posterVideoId ? imgFallback(a.posterVideoId, a.title) : '') + '</div>' +
+        '<div class="detail-info">' +
+          '<h1>' + esc(a.title) + '</h1><div class="alt">' + esc(a.alt || '') + '</div>' +
+          '<div class="meta-line"><span class="star">' + IC.star + '</span><span>' + Number(a.rating).toFixed(1) + '</span><span class="sep">·</span><span>' + esc(a.year) + '</span><span class="sep">·</span><span>' + a.episodeCount + ' episode</span><span class="sep">·</span><span>' + esc(a.genres.join(' · ')) + '</span></div>' +
           '<p class="synopsis">' + esc(a.synopsis) + '</p>' +
-          '<div class="info-grid">' +
-            '<span class="meta-chip">⭐ Rating <b>' + Number(a.rating).toFixed(1) + '</b>/10</span>' +
-            '<span class="meta-chip">📅 Tahun ' + esc(a.year) + '</span>' +
-            '<span class="meta-chip">🎬 ' + a.episodeCount + ' Episode (versi utama)</span>' +
-            '<span class="meta-chip">🏆 Peringkat Populer #' + a.rank + '</span>' +
-            a.genres.map(function (g) { return '<span class="meta-chip">' + esc(g) + '</span>'; }).join('') +
-          '</div>' +
           '<div class="detail-actions">' +
-            (function () { var fp = firstPlayable(a); return fp.ep ? '<a class="pill-btn primary" href="' + esc(playLink(a, fp.ep, fp.srcId, fp.seasonId)) + '">▶ Mulai Nonton</a>' : ''; })() +
-            '<button type="button" class="pill-btn" id="detailFav">' + (isFavNow ? '❤️ Di Favorit' : '🤍 + Favorit') + '</button>' +
-            '<a class="pill-btn" href="https://www.youtube.com/playlist?list=' + esc(src.playlistId) + '" target="_blank" rel="noopener">Playlist di YouTube ↗</a>' +
+            (fp.ep ? '<a class="btn btn-primary" href="' + esc(watchHash(a.id, fp.src.id, fp.season.id, fp.ep.videoId)) + '">' + IC.play + 'Putar episode pertama</a>' : '') +
+            '<button type="button" class="btn" id="detailFav">' + IC.heart + '<span>' + (favNow ? 'Di favorit' : 'Tambah ke favorit') + '</span></button>' +
           '</div>' +
-          sourcePills +
-          '<div class="pick-row"><span class="lbl">Pilih Season</span><div class="chip-row">' + seasonPills + '</div></div>' +
-        '</div></section>' +
-      '<section style="margin-top:8px"><h2 class="section-title" style="font-size:21px"><span class="dot"></span>' + esc(sea.label) + ' — ' + esc(src.label) + '</h2>' + epsHTML + '</section>' +
+          sourceTabs + seasonTabs +
+        '</div>' +
+      '</section>' +
+      '<section style="margin-top:30px"><div class="pick-label" style="margin-top:0">Episode — ' + esc(sea.label) + ' · ' + esc(src.label) + '</div>' + epsHTML + '</section>' +
       footerHTML();
 
     var favBtn = document.getElementById('detailFav');
     if (favBtn) favBtn.addEventListener('click', function () {
       var on = toggleFav(a.id);
-      favBtn.textContent = on ? '❤️ Di Favorit' : '🤍 + Favorit';
+      favBtn.querySelector('span').textContent = on ? 'Di favorit' : 'Tambah ke favorit';
+      favBtn.style.color = on ? 'var(--accent)' : '';
     });
     $$('[data-ep-open]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -463,12 +428,12 @@
     });
   }
 
-  /* ================= WATCH ================= */
+  /* ================= PLAYER ================= */
   function loadYTAPI() {
     if (window.YT && window.YT.Player) return Promise.resolve();
     if (ytApiPromise) return ytApiPromise;
     ytApiPromise = new Promise(function (resolve, reject) {
-      var timer = setTimeout(function () { reject(new Error('timeout')); }, 8000);
+      var timer = setTimeout(function () { ytApiPromise = null; reject(new Error('timeout')); }, 8000);
       window.onYouTubeIframeAPIReady = function () { clearTimeout(timer); resolve(); };
       var tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
@@ -479,7 +444,10 @@
 
   function renderWatch(id, q) {
     var a = findAnime(id);
-    if (!a) { app.innerHTML = '<div class="clay empty" style="margin-top:30px"><div class="big">🔍</div><p>Anime tidak ditemukan.</p></div>'; return; }
+    if (!a) {
+      app.innerHTML = '<div class="empty" style="margin-top:30px"><p>Anime tidak ditemukan.</p><a class="btn" href="#/">Kembali ke beranda</a></div>';
+      return;
+    }
     var src = getSource(a, q.src || '');
     var sea = getSeason(src, q.s || '');
     var idx = sea.episodes.findIndex(function (e) { return e.videoId === q.v; });
@@ -493,59 +461,170 @@
     var prev = flatIdx > 0 ? flat[flatIdx - 1] : null;
     var next = (flatIdx >= 0 && flatIdx < flat.length - 1) ? flat[flatIdx + 1] : null;
     var autoplayNext = loadJSON('nimeku:autoplayNext', true) !== false;
-
-    pushHistory({
+    var watched = watchedSet();
+    var entry = pushHistory({
       animeId: a.id, animeTitle: a.title, srcId: src.id, seasonId: sea.id,
-      videoId: ep.videoId, epTitle: ep.bonus ? 'Marathon / Semua Episode' : ('Episode ' + (ep.n != null ? ep.n : idx + 1) + ' — ' + sea.label)
+      videoId: ep.videoId, epTitle: epLabel(ep, idx) + ' — ' + sea.label
     });
+    var initPct = Math.round((entry.progress || 0) * 100);
 
-    document.title = 'Nonton ' + a.title + ' — ' + (ep.bonus ? 'Marathon' : 'Episode ' + (ep.n != null ? ep.n : '')) + ' | NIMÉKU';
+    document.title = a.title + ' ' + epLabel(ep, idx) + ' — NIMÉKU';
 
-    app.innerHTML =
-      '<a class="pill-btn back-btn" href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(src.id) + '&s=' + encodeURIComponent(sea.id) + '">← Semua Episode</a>' +
-      '<div class="watch-layout"><div>' +
-        '<div class="clay player-shell"><div class="player-box" id="playerBox"><div id="ytplayer"></div></div></div>' +
-        '<section class="clay watch-info"><h1>' + esc(a.title) + '</h1>' +
-          '<p style="color:var(--accent);font-weight:800;margin-top:5px">' + esc(sea.label) + ' • ' + esc(src.label) + ' • ' +
-          (ep.bonus ? 'Marathon / Semua Episode' : 'Episode ' + (ep.n != null ? ep.n : idx + 1)) + '</p>' +
-          '<p class="credit-note">' + esc(ep.title) + '</p>' +
-          '<div class="watch-nav">' +
-            (prev ? '<a class="pill-btn" href="' + esc(watchHash(a.id, src.id, prev.season.id, prev.ep.videoId)) + '">⏮ Episode Sebelumnya</a>' : '<button type="button" class="pill-btn" disabled>⏮ Episode Sebelumnya</button>') +
-            (next ? '<a class="pill-btn primary" href="' + esc(watchHash(a.id, src.id, next.season.id, next.ep.videoId)) + '">Episode Berikutnya ⏭</a>' : '<button type="button" class="pill-btn" disabled>Episode Berikutnya ⏭</button>') +
-            '<a class="pill-btn" href="https://www.youtube.com/watch?v=' + esc(ep.videoId) + '" target="_blank" rel="noopener">Buka di YouTube ↗</a>' +
-            '<label class="toggle-row"><input type="checkbox" id="autoNext" ' + (autoplayNext ? 'checked' : '') + '> Putar episode berikutnya otomatis</label>' +
-          '</div>' +
-          '<p class="credit-note">Video diputar dari YouTube resmi <a href="' + esc(CHANNEL.url || 'https://www.youtube.com/@MuseIndonesia') + '" target="_blank" rel="noopener">Muse Indonesia</a>. ' +
-          'Subtitle/Dub mengikuti audio video sumber. Jika video tidak bisa diputar di situs ini (kebijakan pemilik/regional), tombol “Buka di YouTube” di atas selalu tersedia.</p>' +
-        '</section></div>' +
-        '<aside class="clay side-list"><h3>📺 ' + esc(sea.label) + '</h3><div class="side-eps">' +
-          sea.episodes.map(function (e, i) {
-            return '<button type="button" class="ep-card' + (e.videoId === ep.videoId ? ' now' : '') + '" data-side-ep="' + esc(e.videoId) + '">' +
-              (e.bonus ? '<span class="ep-num">★</span>' : '<span class="ep-num">' + (e.n != null ? e.n : i + 1) + '</span>') +
-              '<img class="ep-thumb" loading="lazy" src="' + thumb(e.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-              '<span style="min-width:0"><span class="t">' + (e.bonus ? 'Marathon' : ('Eps ' + (e.n != null ? e.n : i + 1))) + '</span><span class="s">' + esc(e.title) + '</span></span></button>';
-          }).join('') +
+    var crumbs = '<nav class="crumbs" aria-label="Jejak navigasi"><a href="#/">Beranda</a><span class="sep">/</span>' +
+      '<a href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(src.id) + '&s=' + encodeURIComponent(sea.id) + '">' + esc(a.title) + '</a>' +
+      '<span class="sep">/</span><span>' + esc(epLabel(ep, idx)) + '</span></nav>';
+
+    var sideRows = sea.episodes.map(function (e, i) {
+      var now = e.videoId === ep.videoId;
+      var isW = !!watched[e.videoId] && !now && !e.bonus;
+      return '<button type="button" class="side-row' + (now ? ' now' : '') + '" data-side-ep="' + esc(e.videoId) + '">' +
+        '<span class="ep-no">' + (e.bonus ? IC.play : (e.n != null ? e.n : i + 1)) + '</span>' +
+        '<img loading="lazy" src="' + thumb(e.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+        '<span class="t"><b>' + esc(epLabel(e, i)) + '</b><span>' + esc(e.title) + '</span></span>' +
+        (now ? '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+             : (isW ? '<span class="watched" title="Sudah ditonton">' + IC.check + '</span>' : '')) +
+        '</button>';
+    }).join('');
+
+    var otherSources = '';
+    if (a.sources.length > 1) {
+      otherSources = '<div class="pick-label">Versi lain</div><div class="tabs">' + a.sources.map(function (s2) {
+        return '<a class="tab' + (s2.id === src.id ? ' active' : '') + '" href="' + esc(watchLinkFor(a, s2, sea, ep)) + '">' + esc(s2.label) + '</a>';
+      }).join('') + '</div>';
+    }
+
+    app.innerHTML = crumbs +
+      '<div class="watch-grid">' +
+        '<div>' +
+          '<div class="player-shell" id="playerShell"><div class="player-box" id="playerBox"><div class="yt-host" id="ytplayer"></div></div></div>' +
+          '<section class="control-panel">' +
+            '<h1>' + esc(a.title) + '</h1>' +
+            '<p class="now-ep">' + esc(sea.label) + ' · ' + esc(src.label) + ' · ' + esc(epLabel(ep, idx)) + '</p>' +
+            '<div class="progress-line" aria-hidden="true"><i id="progressFill" style="width:' + initPct + '%"></i></div>' +
+            '<div class="control-row">' +
+              (prev
+                ? '<a class="ctl-btn" href="' + esc(watchHash(a.id, src.id, prev.season.id, prev.ep.videoId)) + '">' + IC.prev + 'Sebelumnya</a>'
+                : '<button type="button" class="ctl-btn" disabled>' + IC.prev + 'Sebelumnya</button>') +
+              '<button type="button" class="ctl-play" id="playToggle" aria-label="Putar atau jeda">' + IC.pause + '</button>' +
+              (next
+                ? '<a class="ctl-btn ctl-next" href="' + esc(watchHash(a.id, src.id, next.season.id, next.ep.videoId)) + '">Berikutnya' + IC.next + '</a>'
+                : '<button type="button" class="ctl-btn" disabled>Berikutnya' + IC.next + '</button>') +
+              '<div class="ctl-right">' +
+                '<label class="switch"><input type="checkbox" id="autoNext" ' + (autoplayNext ? 'checked' : '') + '><span class="track"></span>Episode berikutnya otomatis</label>' +
+                '<button type="button" class="ctl-btn" id="lightsBtn">Redupkan layar</button>' +
+                '<button type="button" class="ctl-btn" id="fsBtn" aria-label="Layar penuh">' + IC.expand + 'Layar penuh</button>' +
+              '</div>' +
+            '</div>' +
+            '<p class="kbd-hint">Pintasan: Spasi untuk putar/jeda, tombol panah untuk pindah episode, F untuk layar penuh.</p>' +
+          '</section>' +
         '</div>' +
-        (a.sources.length > 1 ? '<p class="credit-note">Versi lain: ' + a.sources.filter(function (s2) { return s2.id !== src.id; }).map(function (s2) {
-          return '<a href="#/anime/' + encodeURIComponent(a.id) + '?src=' + encodeURIComponent(s2.id) + '&s=' + encodeURIComponent(sea.id) + '">' + esc(s2.label) + '</a>';
-        }).join(' • ') + '</p>' : '') +
-        '</aside></div>' + footerHTML();
+        '<aside class="side-panel">' +
+          '<h3>' + esc(a.title) + '</h3><p class="sub2">' + esc(sea.label) + ' · ' + sea.episodes.length + ' episode · ' + esc(src.label) + '</p>' +
+          otherSources +
+          '<div class="side-list">' + sideRows + '</div>' +
+        '</aside>' +
+      '</div>' + footerHTML();
 
     $$('[data-side-ep]').forEach(function (b) {
       b.addEventListener('click', function () { location.hash = watchHash(a.id, src.id, sea.id, b.getAttribute('data-side-ep')); });
     });
+
     var autoEl = document.getElementById('autoNext');
     if (autoEl) autoEl.addEventListener('change', function () {
       saveJSON('nimeku:autoplayNext', autoEl.checked);
-      toast(autoEl.checked ? 'Autoplay episode berikutnya: ON ▶' : 'Autoplay episode berikutnya: OFF');
+      toast(autoEl.checked ? 'Episode berikutnya akan diputar otomatis' : 'Putar otomatis dimatikan');
     });
 
-    /* player: YouTube IFrame API (resmi), fallback iframe embed */
+    var lightsBtn = document.getElementById('lightsBtn');
+    if (lightsBtn) lightsBtn.addEventListener('click', function () {
+      var on = document.documentElement.classList.toggle('lights-off');
+      lightsBtn.textContent = on ? 'Nyala terang' : 'Redupkan layar';
+    });
+
+    var shell = document.getElementById('playerShell');
+    function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (shell.requestFullscreen) shell.requestFullscreen();
+        else if (shell.webkitRequestFullscreen) shell.webkitRequestFullscreen();
+      } catch (e) {}
+    }
+    var fsBtn = document.getElementById('fsBtn');
+    if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
+
+    function setPlayIcon() {
+      var b = document.getElementById('playToggle');
+      if (b) b.innerHTML = isPlaying ? IC.pause : IC.play;
+    }
+    function togglePlay() {
+      if (!ytPlayer) return;
+      try {
+        if (isPlaying) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
+      } catch (e) {}
+    }
+    var pt = document.getElementById('playToggle');
+    if (pt) pt.addEventListener('click', togglePlay);
+
+    keyHandler = function (ev) {
+      var tag = (ev.target && ev.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (ev.code === 'Space') { ev.preventDefault(); togglePlay(); }
+      else if (ev.code === 'ArrowRight' && next) { location.hash = watchHash(a.id, src.id, next.season.id, next.ep.videoId); }
+      else if (ev.code === 'ArrowLeft' && prev) { location.hash = watchHash(a.id, src.id, prev.season.id, prev.ep.videoId); }
+      else if (ev.code === 'KeyF') toggleFullscreen();
+    };
+    document.addEventListener('keydown', keyHandler);
+
+    function showEndOverlay() {
+      var box = document.getElementById('playerBox');
+      if (!box || !next) { if (!next) toast('Episode selesai'); return; }
+      var auto = loadJSON('nimeku:autoplayNext', true) !== false;
+      var ov = document.createElement('div');
+      ov.className = 'end-overlay';
+      ov.innerHTML =
+        '<div class="end-card">' +
+          '<img src="' + thumb(next.ep.videoId, 'mqdefault') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+          '<div style="min-width:0"><p style="font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">Episode berikutnya</p>' +
+          '<h3>' + esc(a.title) + ' — ' + esc(epLabel(next.ep, 0)) + '</h3>' +
+          '<p>' + esc(next.season.label) + '</p>' +
+          '<div class="row"><button type="button" class="btn btn-primary" id="endNow" style="padding:10px 18px">' + IC.play + 'Putar sekarang</button>' +
+          '<button type="button" class="btn" id="endStay" style="padding:10px 18px">Tetap di sini</button></div>' +
+          (auto ? '<p class="countdown" id="endCount"></p>' : '') +
+          '</div></div>';
+      box.appendChild(ov);
+      var goNext = function () {
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        location.hash = watchHash(a.id, src.id, next.season.id, next.ep.videoId);
+      };
+      var stay = document.getElementById('endStay');
+      if (stay) stay.addEventListener('click', function () {
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        if (autoEl) { autoEl.checked = false; saveJSON('nimeku:autoplayNext', false); }
+        ov.remove();
+      });
+      var nowBtn = document.getElementById('endNow');
+      if (nowBtn) nowBtn.addEventListener('click', goNext);
+      if (auto) {
+        var sec = 6;
+        var cEl = document.getElementById('endCount');
+        var tick = function () { if (cEl) cEl.textContent = 'Mulai otomatis dalam ' + sec + ' detik'; };
+        tick();
+        countdownTimer = setInterval(function () {
+          sec--;
+          if (sec <= 0) { goNext(); return; }
+          tick();
+        }, 1000);
+      }
+    }
+
     function fallbackIframe() {
       var box = document.getElementById('playerBox');
       if (!box) return;
-      box.innerHTML = '<iframe title="Player YouTube" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(ep.videoId) + '?autoplay=1&rel=0&modestbranding=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      box.innerHTML = '<iframe title="Pemutar video" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(ep.videoId) + '?autoplay=1&rel=0&modestbranding=1&playsinline=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      var pt2 = document.getElementById('playToggle');
+      if (pt2) pt2.disabled = true;
     }
+
     loadYTAPI().then(function () {
       if (!document.getElementById('ytplayer')) return;
       try {
@@ -555,19 +634,27 @@
           events: {
             onReady: function (ev) {
               try { ev.target.playVideo(); } catch (e) {}
+              var ticks = 0;
               progressTimer = setInterval(function () {
                 try {
                   var cur = ev.target.getCurrentTime(), dur = ev.target.getDuration();
-                  if (dur > 0 && cur > 0) setProgress(a.id, ep.videoId, Math.min(cur / dur, 1));
+                  if (dur > 0 && cur >= 0) {
+                    var ratio = Math.min(cur / dur, 1);
+                    var fill = document.getElementById('progressFill');
+                    if (fill) fill.style.width = (ratio * 100).toFixed(1) + '%';
+                    if (++ticks % 3 === 0) setProgress(a.id, ep.videoId, ratio);
+                  }
                 } catch (e) {}
-              }, 5000);
+              }, 2000);
             },
             onStateChange: function (ev) {
-              if (window.YT && ev.data === window.YT.PlayerState.ENDED) {
+              if (!window.YT) return;
+              if (ev.data === window.YT.PlayerState.PLAYING) { isPlaying = true; setPlayIcon(); }
+              else if (ev.data === window.YT.PlayerState.PAUSED) { isPlaying = false; setPlayIcon(); }
+              else if (ev.data === window.YT.PlayerState.ENDED) {
+                isPlaying = false; setPlayIcon();
                 setProgress(a.id, ep.videoId, 1);
-                var auto = loadJSON('nimeku:autoplayNext', true) !== false;
-                if (auto && next) { toast('Episode selesai — lanjut episode berikutnya ▶'); location.hash = watchHash(a.id, src.id, next.season.id, next.ep.videoId); }
-                else toast('Episode selesai 🎉');
+                showEndOverlay();
               }
             }
           }
@@ -576,24 +663,13 @@
     }).catch(function () { fallbackIframe(); });
   }
 
-  /* ---------- navigasi utama ---------- */
-  function goSection(name) {
-    if (name === 'home') { stopHeroTimer(); location.hash = '#/'; window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    var doScroll = function () {
-      var el = document.getElementById(name);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      if (name === 'katalog') { var s = document.getElementById('searchInput'); if (s) setTimeout(function () { s.focus({ preventScroll: true }); }, 600); }
-    };
-    if (parseHash().path.length) { location.hash = '#/'; setTimeout(doScroll, 120); }
-    else doScroll();
+  function watchLinkFor(anime, source, likeSeason, likeEp) {
+    var sea = getSeason(source, likeSeason.id);
+    var found = null;
+    sea.episodes.forEach(function (e) { if (!e.bonus && e.n === likeEp.n) found = e; });
+    if (!found) { var fp = firstPlayable(anime, source); return watchHash(anime.id, source.id, fp.season.id, fp.ep.videoId); }
+    return watchHash(anime.id, source.id, sea.id, found.videoId);
   }
-  $$('[data-nav]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      $$('.mnav').forEach(function (x) { x.classList.toggle('on', x === b); });
-      goSection(b.getAttribute('data-nav'));
-    });
-  });
-  setActiveNav('home');
 
   render();
 })();

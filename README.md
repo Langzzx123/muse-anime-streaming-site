@@ -1,4 +1,4 @@
-# NIMÉKU — Streaming Anime Muse Indonesia 🇮🇩
+# NIMÉKU — Streaming Anime Muse Indonesia
 
 Web streaming anime **gratis, legal, tanpa login** dengan gaya **claymorphism**.
 Semua video diputar (embed) langsung dari kanal YouTube resmi
@@ -26,13 +26,12 @@ Season 2 (Eps 26–38) — halaman detail menunjukkannya apa adanya.
 
 ## Fitur
 
-- 🏠 **Beranda** — hero bergilir (AoT, COTE, SPY x FAMILY, Frieren), statistik
-- 🔥 **Populer** — ranking 1–9
-- 📰 **Feed Terbaru** — playlist “Semua Episode” Muse Indonesia + episode terakhir tiap judul
-- 🔎 **Semua Anime** — pencarian, filter genre, urutkan (populer/rating/A–Z/tahun)
-- ▶️ **Watch page** — YouTube IFrame API, prev/next lintas season, autoplay-next, sidebar episode
-- ❤️ **Favorit & Riwayat / Lanjutkan Menonton** — tersimpan di `localStorage` browser (tanpa login/akun)
-- 🌙 Mode gelap/terang, 📱 navigasi bawah mobile, gaya claymorphism pastel
+- **Beranda** — billboard Attack on Titan, Lanjutkan Menonton (bila ada riwayat)
+- **Populer** — seluruh katalog dalam satu grid 2 kolom (kartu horizontal), pencarian, filter genre, urutkan (populer/rating/A–Z/tahun)
+- **Favorit** — halaman tersendiri, tersimpan di `localStorage` (tanpa login/akun)
+- **Detail** — banner, sinopsis, tab versi Sub/Dub, tab season, daftar episode dengan tanda sudah ditonton
+- **Player** — YouTube IFrame API: play/jeda, prev/next lintas season, autoplay-next dengan overlay episode berikutnya, progress episode, mode redup (theater), layar penuh, pintasan keyboard (Spasi, panah, F), daftar episode di sidebar
+- Mode gelap/terang, navigasi bawah mobile; claymorphism netral (tanpa emoji di UI)
 
 ## Menjalankan lokal
 
@@ -54,7 +53,7 @@ python3 scripts/generate_data.py
 
 ## Deploy GitHub Pages
 
-🌐 **Live:** https://langzzx123.github.io/muse-anime-streaming-site/
+**Live:** https://langzzx123.github.io/muse-anime-streaming-site/
 
 Repo sumber ini **private**. GitHub membatasi Pages untuk repo *private*
 hanya untuk akun berbayar (Pro/Team/Enterprise) — API membalas
