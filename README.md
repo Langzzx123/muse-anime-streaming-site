@@ -54,11 +54,25 @@ python3 scripts/generate_data.py
 
 ## Deploy GitHub Pages
 
-Repo ini statis murni (HTML/CSS/JS). Aktifkan **Settings → Pages → Branch `main` / root**.
-Catatan: GitHub membatasi Pages untuk repo *private* hanya untuk akun
-berbayar (Pro/Team/Enterprise). Di akun gratis, jadikan repo publik
-(*Settings → Danger Zone → Change visibility*) agar Pages bisa live,
-atau deploy salinan statisnya ke repo publik khusus Pages.
+🌐 **Live:** https://langzzx123.github.io/muse-anime-streaming-site/
+
+Repo sumber ini **private**. GitHub membatasi Pages untuk repo *private*
+hanya untuk akun berbayar (Pro/Team/Enterprise) — API membalas
+*"Your current plan does not support GitHub Pages for this repository"*.
+Karena itu situs dideploy sebagai salinan statis ke repo publik
+[`muse-anime-streaming-site`](https://github.com/Langzzx123/muse-anime-streaming-site)
+dengan Pages aktif (`main` / root). Tidak ada secret/API key di kode
+ini (100% frontend), jadi salinan publiknya aman.
+
+Sinkronisasi setelah mengubah kode di repo private ini:
+
+```bash
+git push origin main   # repo sumber (private)
+git push deploy main   # repo Pages (publik) — remote "deploy"
+```
+
+Kalau nanti akun upgrade ke Pro, Pages bisa langsung diaktifkan di repo
+private ini via *Settings → Pages → Branch `main` / root*.
 
 ## Disclaimer
 
